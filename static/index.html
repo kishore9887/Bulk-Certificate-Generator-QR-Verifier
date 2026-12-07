@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CertVerify — Bulk Certificate Generator & QR Verifier</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand" id="brand-home" role="button" tabindex="0">
+        <div class="brand-mark">CV</div>
+        <div>
+          <div class="brand-title">CertVerify</div>
+          <div class="brand-sub">Bulk Certificate Generator &amp; QR Verifier</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button class="nav-btn active" data-tab="studio">Organizer Studio</button>
+        <button class="nav-btn" data-tab="registry">Issued Registry</button>
+        <button class="nav-btn" data-tab="verify">Public Verifier</button>
+        <button class="nav-btn" data-tab="api">Public API</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="stats-strip" id="stats-strip">
+      <div class="stat-card">
+        <span class="stat-label">Events</span>
+        <strong class="stat-value" id="stat-events">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">CSV Batches</span>
+        <strong class="stat-value" id="stat-batches">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Valid Certificates</span>
+        <strong class="stat-value text-success" id="stat-valid">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Revoked</span>
+        <strong class="stat-value text-danger" id="stat-revoked">0</strong>
+      </div>
+    </section>
+
+    <!-- TAB 1: ORGANIZER STUDIO -->
+    <section id="tab-studio" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Event &amp; Template Setup</h2>
+            <span class="badge badge-neutral">Organizer</span>
+          </div>
+
+          <div class="mode-switch">
+            <label><input type="radio" name="eventMode" value="new" checked /> Create New Event</label>
+            <label><input type="radio" name="eventMode" value="existing" /> Use Existing Event</label>
+          </div>
+
+          <div id="new-event-fields">
+            <div class="form-group">
+              <label for="event-title">Event Name</label>
+              <input id="event-title" type="text" placeholder="e.g. National AI &amp; HackFest 2026" value="National Tech Symposium 2026" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="organizer-name">Organizer / College</label>
+                <input id="organizer-name" type="text" placeholder="e.g. VSB Engineering College" value="Department of AI & Data Science" />
+              </div>
+              <div class="form-group">
+                <label for="issue-date">Issue Date</label>
+                <input id="issue-date" type="date" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Certificate Theme</label>
+              <div class="theme-grid" id="theme-grid">
+                <button type="button" class="theme-chip active" data-theme="classic-gold">
+                  <span class="swatch swatch-gold"></span> Classic Gold
+                </button>
+                <button type="button" class="theme-chip" data-theme="modern-indigo">
+                  <span class="swatch swatch-indigo"></span> Modern Indigo
+                </button>
+                <button type="button" class="theme-chip" data-theme="academic-emerald">
+                  <span class="swatch swatch-emerald"></span> Academic Emerald
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="existing-event-fields" class="hidden">
+            <div class="form-group">
+              <label for="existing-event-select">Select Event</label>
+              <select id="existing-event-select"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>2. Upload Student CSV</h2>
+            <div class="header-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-load-sample">Load Sample CSV</button>
+              <a class="btn btn-ghost btn-sm" href="/api/sample-csv" download>Download Sample</a>
+            </div>
+          </div>
+
+          <div class="dropzone" id="csv-dropzone">
+            <input type="file" id="csv-file-input" accept=".csv,text/csv" hidden />
+            <div class="dropzone-title">Drop your <code>.csv</code> file here or click to browse</div>
+            <div class="dropzone-sub">Required columns: <code>name, email</code> &middot; Optional: <code>role, department</code></div>
+            <div class="file-pill hidden" id="selected-file-pill"></div>
+          </div>
+
+          <div class="form-group mt-12">
+            <label for="csv-raw-preview">CSV Content (editable for quick testing)</label>
+            <textarea id="csv-raw-preview" rows="6" placeholder="name,email,role,department&#10;Aarav Sharma,aarav@college.edu,Winner,CSE"></textarea>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary" id="btn-preview-csv">Validate &amp; Preview Rows</button>
+            <button type="button" class="btn btn-primary" id="btn-generate-bulk">Generate Certificates + QR PDFs</button>
+          </div>
+          <div id="studio-alert" class="alert hidden mt-12"></div>
+        </div>
+      </div>
+
+      <div class="card mt-20 hidden" id="preview-card">
+        <div class="card-header">
+          <h2>CSV Validation Preview</h2>
+          <div id="preview-summary" class="summary-pills"></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Row</th>
+                <th>Status</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody id="preview-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt-20 hidden" id="batch-result-card">
+        <div class="card-header">
+          <h2>Generated Batch Ready</h2>
+          <a id="batch-zip-link" class="btn btn-primary" href="#" download>Download All as ZIP</a>
+        </div>
+        <div id="batch-result-summary" class="mb-12"></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Certificate ID</th>
+                <th>Student</th>
+                <th>Role</th>
+                <th>QR Code</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="batch-result-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ISSUED REGISTRY -->
+    <section id="tab-registry" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Issued Certificates Registry</h2>
+          <div class="filter-bar">
+            <input id="registry-search" type="search" placeholder="Search ID, name, email, event..." />
+            <select id="registry-status-filter">
+              <option value="">All Statuses</option>
+              <option value="VALID">Valid Only</option>
+              <option value="REVOKED">Revoked Only</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-registry">Refresh</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Certificate ID</th>
+                <th>Recipient</th>
+                <th>Event</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="registry-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt-20">
+        <div class="card-header">
+          <h2>Bulk Upload Batches</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Batch #</th>
+                <th>Event</th>
+                <th>File</th>
+                <th>Created / Skipped / Errors</th>
+                <th>Uploaded At</th>
+                <th>Export</th>
+              </tr>
+            </thead>
+            <tbody id="batches-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PUBLIC VERIFIER -->
+    <section id="tab-verify" class="tab-panel">
+      <div class="verify-shell">
+        <div class="card">
+          <div class="card-header">
+            <h2>Public Certificate Verification</h2>
+            <span class="badge badge-neutral">Public Portal</span>
+          </div>
+          <p class="muted">
+            Paste a Certificate ID (e.g. <code>CERT-2026-XXXXXXXX</code>), paste a scanned QR URL, or upload a QR image to verify authenticity.
+          </p>
+
+          <form id="verify-form" class="verify-form">
+            <input id="verify-input" type="text" placeholder="Enter Certificate ID or scanned QR URL..." required />
+            <button type="submit" class="btn btn-primary">Verify Now</button>
+          </form>
+
+          <div class="verify-tools">
+            <label class="btn btn-secondary btn-sm" for="qr-image-scan">Scan QR from Image</label>
+            <input type="file" id="qr-image-scan" accept="image/*" hidden />
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-demo-fake">Test Fake ID</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-demo-tamper">Test Tampered QR Signature</button>
+          </div>
+          <div id="qr-scan-note" class="muted small mt-8"></div>
+        </div>
+
+        <div id="verify-result-box" class="card mt-20 hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PUBLIC API DOCS -->
+    <section id="tab-api" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Public Verification REST API</h2>
+          <span class="badge badge-success">JSON API</span>
+        </div>
+        <p class="muted">
+          External portals, employers, or mobile scanners can verify any certificate using a single public <code>GET</code> request.
+        </p>
+
+        <div class="api-block">
+          <div class="api-endpoint"><code>GET /api/verify/&lt;certificate_id&gt;?sig=&lt;hmac_prefix&gt;</code></div>
+          <div class="verify-form mt-12">
+            <input id="api-test-id" type="text" placeholder="CERT-2026-XXXXXXXX" />
+            <button type="button" class="btn btn-primary" id="btn-run-api-test">Send GET Request</button>
+          </div>
+          <pre class="code-box mt-12" id="api-response-output">{ "info": "Enter a Certificate ID above and click Send GET Request." }</pre>
+        </div>
+
+        <h3 class="mt-20">All Endpoints</h3>
+        <div class="table-wrap mt-8">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Endpoint</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>POST</code></td><td><code>/api/events</code></td><td>Create an event and select certificate template theme</td></tr>
+              <tr><td><code>POST</code></td><td><code>/api/certificates/preview-csv</code></td><td>Parse &amp; validate CSV rows before generating PDFs</td></tr>
+              <tr><td><code>POST</code></td><td><code>/api/certificates/bulk</code></td><td>Bulk generate unique IDs, QR codes, and PDF certificates</td></tr>
+              <tr><td><code>GET</code></td><td><code>/api/batches/:id/download</code></td><td>Download all certificates in a batch as a <code>.zip</code></td></tr>
+              <tr><td><code>GET</code></td><td><code>/api/certificates/:id/pdf</code></td><td>Download an individual QR-embedded PDF certificate</td></tr>
+              <tr><td><code>GET</code></td><td><code>/api/verify/:id</code></td><td>Public verification endpoint (returns <code>VALID</code>, <code>REVOKED</code>, <code>TAMPERED</code>, or <code>404 NOT_FOUND</code>)</td></tr>
+              <tr><td><code>PATCH</code></td><td><code>/api/certificates/:id/status</code></td><td>Revoke or restore a certificate</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- QR Modal -->
+  <div id="qr-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="qr-modal-title">Certificate QR</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="qr-modal-close">Close</button>
+      </div>
+      <div id="qr-modal-body" class="qr-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
